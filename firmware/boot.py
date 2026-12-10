@@ -2,5 +2,5 @@
 import storage
 
 storage.remount("/", readonly=False)
-storage.getmount("/").label = "CubeBoard"
+storage.getmount("/").label = "CUBEBOARD"
 storage.remount("/", readonly=True)
