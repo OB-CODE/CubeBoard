@@ -1,0 +1,14 @@
+{
+  "name": "CubeBoard default",
+  "keys": [
+    { "label": "Vol down", "type": "media", "code": "VOLUME_DECREMENT" },
+    { "label": "Vol up", "type": "media", "code": "VOLUME_INCREMENT" },
+    { "label": "Dictation", "type": "sequence", "steps": [["CONTROL"], ["CONTROL"]] },
+    { "label": "Play/pause", "type": "media", "code": "PLAY_PAUSE" },
+    { "label": "Mute", "type": "media", "code": "MUTE" },
+    { "label": "Next track", "type": "media", "code": "SCAN_NEXT_TRACK" },
+    { "label": "Copy", "type": "shortcut", "keys": ["COMMAND", "C"] },
+    { "label": "Paste", "type": "shortcut", "keys": ["COMMAND", "V"] },
+    { "label": "Screenshot", "type": "shortcut", "keys": ["COMMAND", "SHIFT", "FOUR"] }
+  ]
+}
