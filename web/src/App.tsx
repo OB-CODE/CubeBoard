@@ -8,6 +8,8 @@ import {
 } from "./fs";
 import { FIRMWARE_FILES, FirmwareState, compareFirmware } from "./firmware";
 import { prepareSerial, sendParty } from "./serial";
+import { PARTS } from "./parts";
+const PARTS_COUNT = PARTS.length;
 
 const Board3D = lazy(() => import("./Board3D"));
 const PartsDialog = lazy(() => import("./PartsDialog"));
@@ -248,11 +250,26 @@ export default function App() {
             <h1>CUBEBOARD</h1>
             <p className="sub">Tap a key on the board, choose what it does, then write it to the board.</p>
           </div>
-          {dir && (
-            <button className="btn party" onClick={party} disabled={partying} title="Make the board's light put on a show">
-              <span aria-hidden="true">🎉</span> {partying ? "Partying…" : "Party mode"}
+          <div className="mast-side">
+            {dir && (
+              <button className="btn party" onClick={party} disabled={partying} title="Make the board's light put on a show">
+                <span aria-hidden="true">🎉</span> {partying ? "Partying…" : "Party mode"}
+              </button>
+            )}
+            <button className="stl-card" onClick={() => setPartsOpen(true)} aria-haspopup="dialog">
+              <svg className="stl-cube" viewBox="0 0 48 48" aria-hidden="true">
+                <path d="M24 4 42 14v20L24 44 6 34V14Z" />
+                <path d="M6 14l18 10 18-10M24 24v20" />
+                <path className="stl-cube-top" d="M24 4 42 14 24 24 6 14Z" />
+              </svg>
+              <span className="stl-text">
+                <span className="stl-kicker">Print your own</span>
+                <span className="stl-title">STL viewer</span>
+                <span className="stl-meta">{PARTS_COUNT} parts · view in 3D</span>
+              </span>
+              <span className="stl-arrow" aria-hidden="true">→</span>
             </button>
-          )}
+          </div>
         </header>
 
         {!isSupported() && (
@@ -378,7 +395,6 @@ export default function App() {
         <footer className="foot">
           <span>CUBEBOARD // OPEN HARDWARE</span>
           <span className="foot-links">
-            <button className="foot-link" onClick={() => setPartsOpen(true)}>STL FILES ◰</button>
             <a href="https://github.com/OB-CODE/CubeBoard" target="_blank" rel="noreferrer">SOURCE ↗</a>
           </span>
           <span>9 KEYS · GP0–GP8 · CIRCUITPYTHON</span>
@@ -398,7 +414,6 @@ export default function App() {
 function PanelBar({ title, meta, hot = false }: { title: string; meta?: string; hot?: boolean }) {
   return (
     <div className="panel-bar">
-      <span className="lights" aria-hidden="true"><i /><i /><i /></span>
       <span className="panel-title">{title}</span>
       {meta && <span className={`panel-meta ${hot ? "hot" : ""}`}>{meta}</span>}
       <span className="grip" aria-hidden="true">⠿</span>

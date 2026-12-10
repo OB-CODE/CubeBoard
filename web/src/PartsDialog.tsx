@@ -54,10 +54,9 @@ export default function PartsDialog({ webgl, onClose }: { webgl: boolean; onClos
       onClick={(e) => { if (e.target === e.currentTarget) dialogRef.current?.close(); }}
     >
       <div className="panel-bar">
-        <span className="lights" aria-hidden="true"><i /><i /><i /></span>
+        <button className="parts-close" onClick={() => dialogRef.current?.close()} aria-label="Close parts viewer" title="Close" />
         <span className="panel-title" id="parts-title">hardware // parts.stl</span>
         <span className="panel-meta">{PARTS.length} FILES</span>
-        <button className="parts-close" onClick={() => dialogRef.current?.close()} aria-label="Close">✕</button>
       </div>
 
       <div className="parts-body">
