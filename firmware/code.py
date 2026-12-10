@@ -19,6 +19,8 @@ import digitalio
 import keypad
 import microcontroller
 import neopixel_write
+import supervisor
+import sys
 import usb_hid
 from adafruit_hid.keyboard import Keyboard
 from adafruit_hid.keycode import Keycode
@@ -99,8 +101,10 @@ def run(action):
 
 
 # ---------- light show ----------
-# Two ways to start it:
-#  - The web app's Party mode button writes a new token to show.txt. Writing it
+# Three ways to start it:
+#  - The web app's Party mode button sends "PARTY" over the USB serial connection.
+#    That's instant. The main loop below listens for it.
+#  - If the app can't use serial, it writes a new token to show.txt instead. Writing it
 #    reloads this file; if the token is one we haven't played, put on a show.
 #    The last token played is kept in nvm (survives reloads and unplugging),
 #    because this code can't delete show.txt (the drive is read-only to it).
@@ -209,8 +213,30 @@ KEYS = load_keymap()
 keys = keypad.Keys(PINS, value_when_pressed=False, pull=True)
 egg_down = None   # when the orange key went down, while it's held
 egg_fired = False
+serial_buf = ""
+
+
+def party_requested():
+    """True when the web app has sent PARTY over the serial connection."""
+    global serial_buf
+    n = supervisor.runtime.serial_bytes_available
+    if not n:
+        return False
+    serial_buf = (serial_buf + sys.stdin.read(n))[-16:]
+    if "PARTY" in serial_buf:
+        serial_buf = ""
+        return True
+    return False
+
 
 while True:
+    if party_requested():
+        print("party mode over serial")
+        run_buildup(WEB_BUILDUP)
+        main_show()
+        keys.events.clear()
+        egg_down = None
+
     event = keys.events.get()
     if event:
         n = event.key_number

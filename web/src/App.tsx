@@ -7,6 +7,7 @@ import {
   hasHidLibrary, isSupported, looksLikeCircuitPython, pickDrive, readKeymap, readText, triggerShow, writeKeymap, writeText,
 } from "./fs";
 import { FIRMWARE_FILES, FirmwareState, compareFirmware } from "./firmware";
+import { sendParty } from "./serial";
 
 const Board3D = lazy(() => import("./Board3D"));
 
@@ -16,14 +17,19 @@ type Status = { kind: "info" | "ok" | "error"; text: string; id: number };
 type History = { past: Keymap[]; present: Keymap; future: Keymap[] };
 const HISTORY_LIMIT = 100;
 const COALESCE_MS = 1000; // typing in one field within this window is one undo step
-// Party mode timeline, measured on the board (firmware/code.py): it reloads and starts
-// flashing ~1.5 s after the write, flashes faster and faster for 3 s (our 3-2-1),
-// then the main show runs until ~12.8 s.
+// Party mode timelines, measured on the board (firmware/code.py). The board flashes
+// faster and faster for 3 s (our 3-2-1), then the main show runs ~8.4 s.
+// Over serial it starts within a few ms. Via show.txt it reloads first, starting ~1.5 s in.
 type Count = "ready" | 3 | 2 | 1 | "go";
-const PARTY_TIMELINE: [number, Count | null][] = [
-  [0, "ready"], [1500, 3], [2500, 2], [3500, 1], [4500, "go"], [6100, null],
-];
-const PARTY_MS = 13000;
+type Timeline = { steps: [number, Count | null][]; total: number };
+const PARTY_SERIAL: Timeline = {
+  steps: [[0, 3], [1000, 2], [2000, 1], [3000, "go"], [4600, null]],
+  total: 11500,
+};
+const PARTY_FILE: Timeline = {
+  steps: [[0, "ready"], [1500, 3], [2500, 2], [3500, 1], [4500, "go"], [6100, null]],
+  total: 13000,
+};
 
 const freshDefaults = (): Keymap => structuredClone(DEFAULT_KEYMAP);
 const same = (a: Keymap, b: Keymap) => JSON.stringify(a) === JSON.stringify(b);
@@ -181,15 +187,19 @@ export default function App() {
   async function party() {
     if (!dir || partying) return;
     try {
-      await triggerShow(dir);
       setPartying(true);
+      // serial is instant; if it's unavailable (picker cancelled, port busy) save show.txt instead
+      const viaSerial = await sendParty();
+      if (!viaSerial) await triggerShow(dir);
+      const t = viaSerial ? PARTY_SERIAL : PARTY_FILE;
       say("ok", "Party mode. Look at the board.");
       partyTimers.current.forEach(clearTimeout);
       partyTimers.current = [
-        ...PARTY_TIMELINE.map(([ms, c]) => window.setTimeout(() => setCount(c), ms)),
-        window.setTimeout(() => setPartying(false), PARTY_MS),
+        ...t.steps.map(([ms, c]) => window.setTimeout(() => setCount(c), ms)),
+        window.setTimeout(() => setPartying(false), t.total),
       ];
     } catch (e) {
+      setPartying(false);
       say("error", `Couldn't reach the board: ${e instanceof Error ? e.message : e}`);
     }
   }

@@ -115,7 +115,7 @@ Names are `adafruit_hid` `Keycode` / `ConsumerControlCode` names. Any entry can 
 
 ### Light show
 
-While a board is connected, a **🎉 Party mode** button sits in the top right of the configurator. Pressing it writes a new token to `show.txt` on the drive. The board reloads, sees a token it hasn't played and runs a light show on the RP2040-Zero's built-in LED (GP16), using CircuitPython's built-in `neopixel_write`. It stores the last token it played in `microcontroller.nvm`, so the show doesn't repeat on later reloads.
+While a board is connected, a **🎉 Party mode** button sits in the top right of the configurator. Pressing it sends `PARTY` to the board over its USB serial connection (Web Serial), which starts the show straight away. Chrome asks you to pick the board the first time. If serial isn't available, it falls back to writing a new token to `show.txt` on the drive. The board reloads, sees a token it hasn't played and runs a light show on the RP2040-Zero's built-in LED (GP16), using CircuitPython's built-in `neopixel_write`. It stores the last token it played in `microcontroller.nvm`, so the show doesn't repeat on later reloads.
 
 The app counts down 3, 2, 1 while the LED flashes faster and faster, then the show starts.
 
