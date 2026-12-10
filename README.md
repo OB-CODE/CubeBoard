@@ -18,7 +18,7 @@ docs/       Images used in this README
 From top to bottom:
 
 - **Top case:** the switch plate is built in (1.5 mm thick, 14 mm holes), so the switches snap straight in. It has a USB-C slot in the back wall.
-- **USB strap (orange):** clamps the board's USB-C port so it lines up with the slot every time you plug in.
+- **USB strap (orange):** snaps in over the board's USB-C port so it lines up with the slot every time you plug in.
 - **RP2040-Zero:** sits in a cradle on the base plate.
 - **Base plate:** screws up into the case with four M3 screws and heat-set inserts.
 
@@ -36,10 +36,11 @@ The board drops into a cradle on the base plate. A lip at the far end stops that
 
 <p align="center"><img src="docs/images/usb-strap.png" alt="The USB strap from outside the case, fitted inside, and on its own" width="420"></p>
 
-The strap was designed to use as few fasteners as possible:
+The strap uses no fasteners at all:
 
-- One end is a tongue that slides into a slot in a post on the base, with no screw.
-- The other end is a block with one heat-set insert, screwed from underneath with one M3 × 6 screw. Nothing sticks up inside the case.
+- One end is a tongue that slides into a slot in a post on the base.
+- The other end is a flexible arm that drops into a pocket in the base. A wedge-shaped nub clicks under a ledge in the pocket wall.
+- To remove it, push the arm towards the board with a small screwdriver and lift.
 - A bezel on its back edge frames the USB-C port in the wall slot, so from outside you mostly just see the port.
 
 ### Keycaps
@@ -109,14 +110,14 @@ To host it on GitHub Pages, add the workflow at `.github/workflows/pages.yml`, t
 | File | Notes |
 | --- | --- |
 | `case_top.stl` | Case with built-in switch plate and four M3 insert posts. Print top-down. |
-| `base_plate.stl` | 6 mm base: board cradle, a lip over the board's far end, a slotted post for the strap, and 5 mm-deep screw recesses so the screw heads sit inside. |
-| `usb_strap.stl` | Clamps and frames the USB-C port. Print as oriented, bezel face down. |
+| `base_plate.stl` | 6 mm base: board cradle, a lip over the board's far end, a slotted post and snap pocket for the strap, and 5 mm-deep screw recesses so the screw heads sit inside. |
+| `usb_strap.stl` | Snap-in strap that clamps and frames the USB-C port. Print as oriented, bezel face down, with a brim. |
 | `keycap_dsa_mx.stl` | DSA-style keycap with a 1.4 × 4.1 mm MX socket. Print top-down, nine copies. |
 
 **Parts:**
 - Waveshare RP2040-Zero
 - 9 MX-compatible switches
-- 5 M3 × 5.7 × 4.6 heat-set inserts
-- 5 M3 × 6 screws
+- 4 M3 × 5.7 × 4.6 heat-set inserts
+- 4 M3 × 6 screws
 - 28 AWG silicone wire, in red and black
 - Optional: small rubber feet
