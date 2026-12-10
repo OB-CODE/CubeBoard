@@ -166,20 +166,12 @@ export default function App() {
         <div className="bg-scan" />
       </div>
 
-      <Ticker keymap={keymap} labels={labels} online={!!dir} dirty={dirty} />
-
       <main>
         <header className="masthead">
           <div>
             <p className="kicker"><span className="kicker-bar" />Macropad configurator · 3×3 · RP2040 · v0.1</p>
-            <h1 className="glitch" data-text="CUBEBOARD">CUBEBOARD</h1>
+            <h1>CUBEBOARD</h1>
             <p className="sub">Tap a key on the board, choose what it does, then write it to the board.</p>
-          </div>
-          <div className={`link-pill ${dir ? "on" : ""}`}>
-            <span className="dot" />
-            <span>LINK</span>
-            <b>{dir ? "ONLINE" : "OFFLINE"}</b>
-            {dir && <span className="link-name">/{dir.name}</span>}
           </div>
         </header>
 
@@ -189,7 +181,7 @@ export default function App() {
 
         <nav className="cmdbar" aria-label="Board actions">
           <button className="btn" onClick={connect}>
-            <span className="btn-no">01</span>{dir ? "Reconnect" : "Connect"}
+            <span className="btn-no">01</span>{dir ? `Linked · ${dir.name}` : "Connect"}
           </button>
           <button className={`btn primary ${dirty && dir ? "armed" : ""}`} onClick={save} disabled={!dir || !dirty}>
             <span className="btn-no">02</span>{dirty ? "Write to board" : "Synced"}
@@ -214,7 +206,6 @@ export default function App() {
           <section className="panel viewport">
             <PanelBar title="viewport // board.3d" meta={webgl ? "WEBGL" : "2D"} />
             <div className="viewport-body">
-              <i className="corner tl" /><i className="corner tr" /><i className="corner bl" /><i className="corner br" />
               {webgl ? (
                 <Fallback fallback={<FlatBoard labels={labels} selected={selected} onSelect={setSelected} />}>
                   <Suspense fallback={<BootLog />}>
@@ -312,27 +303,6 @@ function PanelBar({ title, meta, hot = false }: { title: string; meta?: string; 
       <span className="panel-title">{title}</span>
       {meta && <span className={`panel-meta ${hot ? "hot" : ""}`}>{meta}</span>}
       <span className="grip" aria-hidden="true">⠿</span>
-    </div>
-  );
-}
-
-function Ticker({ keymap, labels, online, dirty }: { keymap: Keymap; labels: string[]; online: boolean; dirty: boolean }) {
-  const items = [
-    <span key="s"><b>CUBEBOARD</b> SYS</span>,
-    <span key="l">LINK <em className={online ? "up" : "down"}>{online ? "▲ ONLINE" : "▼ OFFLINE"}</em></span>,
-    <span key="d">STATE <em className={dirty ? "down" : "up"}>{dirty ? "● MODIFIED" : "● SYNCED"}</em></span>,
-    ...keymap.keys.map((a, i) => (
-      <span key={i}>K{nn(i)} <b>{labels[i].toUpperCase()}</b> <em className="tag">{TYPE_TAG[a.type]}</em></span>
-    )),
-    <span key="m">MCU RP2040-ZERO</span>,
-    <span key="f">FW CIRCUITPYTHON</span>,
-  ];
-  return (
-    <div className="ticker" aria-hidden="true">
-      <div className="ticker-track">
-        <div className="ticker-run">{items}</div>
-        <div className="ticker-run">{items}</div>
-      </div>
     </div>
   );
 }
