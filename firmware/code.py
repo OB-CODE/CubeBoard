@@ -99,13 +99,29 @@ def run(action):
 
 
 # ---------- light show ----------
-# The web app's "Don't push" button writes a new token to show.txt. Writing it
-# reloads this file; if the token is one we haven't played, put on a show.
-# The last token played is kept in nvm (survives reloads and unplugging),
-# because this code can't delete show.txt (the drive is read-only to it).
+# Two ways to start it:
+#  - The web app's Party mode button writes a new token to show.txt. Writing it
+#    reloads this file; if the token is one we haven't played, put on a show.
+#    The last token played is kept in nvm (survives reloads and unplugging),
+#    because this code can't delete show.txt (the drive is read-only to it).
+#  - Easter egg: hold the orange key (top right) for 3 seconds. The LED flashes
+#    faster and faster while you hold it; let go early and nothing happens.
+#    Because of this, the orange key's own action runs when it's released.
 SHOW_FILE = "/show.txt"
 TOKEN_LEN = 32
 BRIGHTNESS = 0.45
+EGG_KEY = 2          # the orange key
+HOLD_SECONDS = 3.0   # hold this long for the show
+BUILDUP_FROM = 0.4   # start the flashes after this much holding, so a tap shows nothing
+WEB_BUILDUP = 3.0    # build-up before a web-triggered show, matching the app's 3-2-1
+
+led = digitalio.DigitalInOut(board.NEOPIXEL)
+led.direction = digitalio.Direction.OUTPUT
+
+
+def put(r, g, b):
+    k = 255 * BRIGHTNESS
+    neopixel_write.neopixel_write(led, bytearray((int(g * k), int(r * k), int(b * k))))
 
 
 def pending_show():
@@ -130,18 +146,33 @@ def hsv(h, s=1.0, v=1.0):
     return [(v, t, p), (q, v, p), (p, v, t), (p, q, v), (t, p, v), (v, p, q)][i]
 
 
-def light_show():
-    led = digitalio.DigitalInOut(board.NEOPIXEL)
-    led.direction = digitalio.Direction.OUTPUT
+def buildup(t, total):
+    """White flashes that speed up (1.5 to 14 a second) and brighten over `total` seconds."""
+    t = min(max(t, 0), total)
+    f0, f1 = 1.5, 14.0
+    phase = f0 * t + (f1 - f0) * t ** 3 / (3 * total ** 2)  # integral of a rising flash rate
+    v = 0.25 + 0.75 * t / total
+    if phase % 1.0 < 0.35:
+        put(v, v, v)
+    else:
+        put(0, 0, 0)
 
-    def put(r, g, b):
-        k = 255 * BRIGHTNESS
-        neopixel_write.neopixel_write(led, bytearray((int(g * k), int(r * k), int(b * k))))
 
+def run_buildup(total):
+    start = time.monotonic()
+    while True:
+        t = time.monotonic() - start
+        if t >= total:
+            break
+        buildup(t, total)
+        time.sleep(0.005)
+
+
+def main_show():
     try:
-        for _ in range(6):  # alarm strobe
-            put(1, 1, 1); time.sleep(0.05)
-            put(0, 0, 0); time.sleep(0.08)
+        for _ in range(6):  # burst
+            put(1, 1, 1); time.sleep(0.04)
+            put(0, 0, 0); time.sleep(0.04)
         for _ in range(4):  # red alert
             put(1, 0, 0); time.sleep(0.18)
             put(0, 0, 0); time.sleep(0.12)
@@ -157,22 +188,50 @@ def light_show():
                 put(v, 0.35 * v, 0); time.sleep(0.012)
     finally:
         put(0, 0, 0)
-        led.deinit()
 
 
+put(0, 0, 0)
 if pending_show():
-    print("someone pushed it")
-    light_show()
+    print("party mode from the web app")
+    run_buildup(WEB_BUILDUP)
+    main_show()
+
+
+def press(n):
+    print("key", n)
+    try:
+        run(KEYS[n])
+    except Exception as e:  # noqa: BLE001 - a bad entry shouldn't crash the board
+        print("action failed:", e)
 
 
 KEYS = load_keymap()
 keys = keypad.Keys(PINS, value_when_pressed=False, pull=True)
+egg_down = None   # when the orange key went down, while it's held
+egg_fired = False
 
 while True:
     event = keys.events.get()
-    if event and event.pressed:
-        print("key", event.key_number)
-        try:
-            run(KEYS[event.key_number])
-        except Exception as e:  # noqa: BLE001 - a bad entry shouldn't crash the board
-            print("action failed:", e)
+    if event:
+        n = event.key_number
+        if n == EGG_KEY:
+            if event.pressed:
+                egg_down, egg_fired = time.monotonic(), False
+            else:
+                if egg_down is not None and not egg_fired:
+                    put(0, 0, 0)
+                    press(n)  # a normal tap: run the key's action on release
+                egg_down = None
+        elif event.pressed:
+            press(n)
+
+    if egg_down is not None and not egg_fired:
+        held = time.monotonic() - egg_down
+        if held >= HOLD_SECONDS:
+            egg_fired = True
+            print("easter egg!")
+            main_show()
+            keys.events.clear()  # ignore presses made during the show
+            egg_down = None
+        elif held >= BUILDUP_FROM:
+            buildup(held - BUILDUP_FROM, HOLD_SECONDS - BUILDUP_FROM)

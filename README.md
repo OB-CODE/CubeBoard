@@ -117,6 +117,10 @@ Names are `adafruit_hid` `Keycode` / `ConsumerControlCode` names. Any entry can 
 
 While a board is connected, a **🎉 Party mode** button sits in the top right of the configurator. Pressing it writes a new token to `show.txt` on the drive. The board reloads, sees a token it hasn't played and runs a light show on the RP2040-Zero's built-in LED (GP16), using CircuitPython's built-in `neopixel_write`. It stores the last token it played in `microcontroller.nvm`, so the show doesn't repeat on later reloads.
 
+The app counts down 3, 2, 1 while the LED flashes faster and faster, then the show starts.
+
+**Easter egg:** hold the orange key (top right) for 3 seconds. The LED speeds up while you hold it, and the show starts at 3 seconds. Let go early and nothing happens. Because of this, the orange key's own action runs when you let go, not when you press it.
+
 ## Configurator
 
 ```bash

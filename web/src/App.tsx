@@ -16,7 +16,14 @@ type Status = { kind: "info" | "ok" | "error"; text: string; id: number };
 type History = { past: Keymap[]; present: Keymap; future: Keymap[] };
 const HISTORY_LIMIT = 100;
 const COALESCE_MS = 1000; // typing in one field within this window is one undo step
-const PARTY_SECONDS = 9; // roughly how long the board's light show runs
+// Party mode timeline, measured on the board (firmware/code.py): it reloads and starts
+// flashing ~1.5 s after the write, flashes faster and faster for 3 s (our 3-2-1),
+// then the main show runs until ~12.8 s.
+type Count = "ready" | 3 | 2 | 1 | "go";
+const PARTY_TIMELINE: [number, Count | null][] = [
+  [0, "ready"], [1500, 3], [2500, 2], [3500, 1], [4500, "go"], [6100, null],
+];
+const PARTY_MS = 13000;
 
 const freshDefaults = (): Keymap => structuredClone(DEFAULT_KEYMAP);
 const same = (a: Keymap, b: Keymap) => JSON.stringify(a) === JSON.stringify(b);
@@ -52,6 +59,9 @@ export default function App() {
   const [webgl] = useState(hasWebGL);
   const [firmware, setFirmware] = useState<FirmwareState | null>(null);
   const [partying, setPartying] = useState(false);
+  const [count, setCount] = useState<Count | null>(null);
+  const partyTimers = useRef<number[]>([]);
+  useEffect(() => () => partyTimers.current.forEach(clearTimeout), []);
   const lastEdit = useRef<{ key: string; at: number } | null>(null);
 
   const keymap = history.present;
@@ -174,7 +184,11 @@ export default function App() {
       await triggerShow(dir);
       setPartying(true);
       say("ok", "Party mode. Look at the board.");
-      setTimeout(() => setPartying(false), PARTY_SECONDS * 1000);
+      partyTimers.current.forEach(clearTimeout);
+      partyTimers.current = [
+        ...PARTY_TIMELINE.map(([ms, c]) => window.setTimeout(() => setCount(c), ms)),
+        window.setTimeout(() => setPartying(false), PARTY_MS),
+      ];
     } catch (e) {
       say("error", `Couldn't reach the board: ${e instanceof Error ? e.message : e}`);
     }
@@ -202,6 +216,14 @@ export default function App() {
         <div className="bg-noise" />
         <div className="bg-scan" />
       </div>
+
+      {count !== null && (
+        <div className="countdown" aria-live="assertive">
+          <span key={String(count)} className={`count count-${count}`}>
+            {count === "ready" ? "Ready" : count === "go" ? "🎉" : count}
+          </span>
+        </div>
+      )}
 
       <main>
         <header className="masthead">
