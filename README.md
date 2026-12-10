@@ -2,23 +2,62 @@
 
 A tiny 3×3 macropad: a 3D-printed case, nine MX-style switches, a Waveshare RP2040-Zero running CircuitPython, and a React web page for changing what the keys do.
 
+<p align="center"><img src="docs/images/hero.png" alt="CubeBoard: black case, gray L-shaped keys, black keys and an orange key in the top right" width="520"></p>
+
 ```
 firmware/   CircuitPython files that go on the board's drive
 web/        React configurator (edits keymap.json on the board)
-hardware/   STL files for the case, base plate and keycaps
+hardware/   STL files for the case, base plate, USB strap and keycaps
+docs/       Images used in this README
 ```
 
-## Firmware
+## How it's put together
 
-1. Install CircuitPython for the **Waveshare RP2040-Zero** (hold BOOT while plugging in, drag the `.uf2` onto `RPI-RP2`).
-2. Copy `adafruit_hid` from the Adafruit CircuitPython library bundle into `lib/` on the drive.
-3. Copy everything in `firmware/` onto the drive: `code.py`, `keymap.json` and (optionally) `boot.py`, which renames the drive to CUBEBOARD. Unplug and replug for the rename.
+<p align="center"><img src="docs/images/exploded.png" alt="Exploded view: top case, USB strap, RP2040-Zero and base plate" width="460"></p>
 
-Key actions live in `keymap.json`. Saving it makes the board reload within a second or two.
+From top to bottom:
 
-### Wiring
+- **Top case:** the switch plate is built in (1.5 mm thick, 14 mm holes), so the switches snap straight in. It has a USB-C slot in the back wall.
+- **USB strap (orange):** clamps the board's USB-C port so it lines up with the slot every time you plug in.
+- **RP2040-Zero:** sits in a cradle on the base plate.
+- **Base plate:** screws up into the case with four M3 screws and heat-set inserts.
 
-One pin of every switch goes to a shared ground chain on `GND`. The other pin of each switch goes to its own GPIO, laid out as seen from the top:
+### Case
+
+<p align="center"><img src="docs/images/case-underside.png" alt="Underside of the case showing the four corner posts for heat-set inserts" width="420"></p>
+
+The four corner posts hold M3 heat-set inserts. They stop 8 mm up, below the switches, so they don't get in the way of the wiring.
+
+### Holding the board in place
+
+<p align="center"><img src="docs/images/board-cradle.png" alt="Close-up of the board cradle with the USB strap fitted" width="460"></p>
+
+The board drops into a cradle on the base plate. A lip at the far end stops that end lifting when a cable is pushed in. The USB end is held by the strap.
+
+<p align="center"><img src="docs/images/usb-strap.png" alt="The USB strap from outside the case, fitted inside, and on its own" width="420"></p>
+
+The strap was designed to use as few fasteners as possible:
+
+- One end is a tongue that slides into a slot in a post on the base, with no screw.
+- The other end is a block with one heat-set insert, screwed from underneath with one M3 × 6 screw. Nothing sticks up inside the case.
+- A bezel on its back edge frames the USB-C port in the wall slot, so from outside you mostly just see the port.
+
+### Keycaps
+
+<p align="center"><img src="docs/images/keycap-profiles.svg" alt="Side profiles of Cherry, OEM, SA, DSA and XDA keycaps, with DSA highlighted" width="560"></p>
+
+The keycaps are a DSA-style profile: low and uniform, so any cap works in any position. The flat top prints cleanly top-down without supports.
+
+<p align="center"><img src="docs/images/keycap-underside.png" alt="Underside of a keycap showing the cross-shaped MX socket" width="320"></p>
+
+The MX socket is 1.4 × 4.1 mm. That size came from printing fit tests on a Bambu Lab printer, so you may need to adjust it slightly for yours.
+
+## Wiring
+
+<p align="center"><img src="docs/images/wiring.svg" alt="Underside wiring diagram: a black ground chain through every switch to GND, and a red wire from each switch to pads 0 to 8" width="640"></p>
+
+- **Ground:** one black wire chains through one pin on every switch and ends at `GND`. Either strip a short gap at each pin, or use short links from switch to switch.
+- **Keys:** each switch's other pin has its own red wire to `GP0`–`GP8`, laid out as seen from the **top** of the board:
 
 ```
 GP0 GP1 GP2
@@ -26,7 +65,16 @@ GP3 GP4 GP5
 GP6 GP7 GP8
 ```
 
-No power wires are needed: the board is powered over USB and uses internal pull-ups.
+- **No power wires:** the board is powered over USB, and the RP2040's internal pull-ups hold each pin high until its key connects it to ground.
+- **Mirroring:** when you turn the case over to solder, everything is mirrored, as in the diagram. Label the switches before you flip it.
+
+## Firmware
+
+1. Install CircuitPython for the **Waveshare RP2040-Zero**: hold BOOT while plugging in, then drag the `.uf2` onto `RPI-RP2`.
+2. Copy `adafruit_hid` from the Adafruit CircuitPython library bundle into `lib/` on the drive.
+3. Copy everything in `firmware/` onto the drive: `code.py`, `keymap.json`, and optionally `boot.py`, which renames the drive to CUBEBOARD. Unplug and replug for the rename.
+
+Key actions live in `keymap.json`. Saving it makes the board reload within a second or two.
 
 ### keymap.json
 
@@ -52,15 +100,23 @@ npm run dev
 
 Open the local address it prints in **Chrome or Edge**, click **Connect CubeBoard** and pick the CUBEBOARD drive. Edit the keys, then click **Save to board**.
 
-It uses the browser's File System Access API to read and write `keymap.json` directly on the drive. Nothing is uploaded anywhere. Safari and Firefox don't support writing to folders, so they can't save.
+It uses the browser's File System Access API to read and write `keymap.json` directly on the drive. Nothing is uploaded anywhere. Safari, Firefox and phone browsers can't write to folders, so they can't save.
 
-Pushing to `main` also deploys it to GitHub Pages, once Pages is enabled in the repo settings (Settings → Pages → Source: GitHub Actions).
+To host it on GitHub Pages, add the workflow at `.github/workflows/pages.yml`, then go to Settings → Pages and set Source to **GitHub Actions**.
 
 ## Hardware
 
-- `case_top.stl`: case with integrated 1.5 mm switch plate and four M3 heat-set insert posts. Print top-down.
-- `base_plate.stl`: base with board cradle, a lip over the board's far end and a slotted post for the USB strap; fixes to the case with 4 × M3 × 6 screws.
-- `usb_strap.stl`: strap that clamps the USB-C port, with a bezel that frames the port in the wall slot. Its tongue slides into the post; the other end takes one heat-set insert and one M3 × 6 screw from under the base. Print as oriented, bezel face down.
-- `keycap_dsa_mx.stl`: DSA-style keycap with a 1.4 × 4.1 mm MX socket. Print top-down.
+| File | Notes |
+| --- | --- |
+| `case_top.stl` | Case with built-in switch plate and four M3 insert posts. Print top-down. |
+| `base_plate.stl` | Board cradle, a lip over the board's far end, and a slotted post for the strap. |
+| `usb_strap.stl` | Clamps and frames the USB-C port. Print as oriented, bezel face down. |
+| `keycap_dsa_mx.stl` | DSA-style keycap with a 1.4 × 4.1 mm MX socket. Print top-down, nine copies. |
 
-Parts: Waveshare RP2040-Zero, 9 MX-compatible switches, 5 M3 × 5.7 × 4.6 heat-set inserts, 5 M3 × 6 screws, 28 AWG wire.
+**Parts:**
+- Waveshare RP2040-Zero
+- 9 MX-compatible switches
+- 5 M3 × 5.7 × 4.6 heat-set inserts
+- 5 M3 × 6 screws
+- 28 AWG silicone wire, in red and black
+- Optional: small rubber feet
