@@ -2,7 +2,9 @@
 
 A tiny 3×3 macropad: a 3D-printed case, nine MX-style switches, a Waveshare RP2040-Zero running CircuitPython, and a React web page for changing what the keys do.
 
-<p align="center"><img src="docs/images/hero.png" alt="CubeBoard: black case, gray L-shaped keys, black keys and an orange key in the top right" width="520"></p>
+**[Try the configurator →](https://ob-code.github.io/CubeBoard/)** · [Build write-up](https://www.mitch-obrien.com/#makingSection)
+
+<p align="center"><img src="docs/images/spin.gif" alt="The CubeBoard turning a full circle in its 3D configurator: black case, gray and black keys, and an orange key" width="400"></p>
 
 ```
 firmware/   CircuitPython files that go on the board's drive
