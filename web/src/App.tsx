@@ -1,14 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { Component, ReactNode, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Action, DEFAULT_KEYMAP, KEY_LABELS, Keymap, MAIN_KEYS, MEDIA_CODES,
+  Action, CAP_COLOURS, DEFAULT_KEYMAP, KEY_LABELS, Keymap, MAIN_KEYS, MEDIA_CODES,
   MODIFIERS, MODIFIER_LABELS, PRESETS, describe,
 } from "./keymap";
 import { isSupported, looksLikeCircuitPython, pickDrive, readKeymap, writeKeymap } from "./fs";
 
-// Keycap colours on the physical board: gray L, orange top right, black elsewhere
-const CAP_COLOURS = ["gray", "black", "orange", "gray", "black", "black", "gray", "gray", "gray"];
+const Board3D = lazy(() => import("./Board3D"));
 
-type Status = { kind: "info" | "ok" | "error"; text: string } | null;
+type Status = { kind: "info" | "ok" | "error"; text: string; id: number };
 
 // Undo history: past states, the current one, and states undone (for redo)
 type History = { past: Keymap[]; present: Keymap; future: Keymap[] };
@@ -17,6 +16,8 @@ const COALESCE_MS = 1000; // typing in one field within this window is one undo 
 
 const freshDefaults = (): Keymap => structuredClone(DEFAULT_KEYMAP);
 const same = (a: Keymap, b: Keymap) => JSON.stringify(a) === JSON.stringify(b);
+const nn = (i: number) => String(i).padStart(2, "0");
+const TYPE_TAG: Record<Action["type"], string> = { media: "MEDIA", shortcut: "COMBO", sequence: "SEQ", text: "TEXT", none: "NULL" };
 
 // Edits that only change one key's label or typed text get merged while typing
 function coalesceKey(index: number, prev: Action, next: Action): string | null {
@@ -28,18 +29,33 @@ function coalesceKey(index: number, prev: Action, next: Action): string | null {
   return null;
 }
 
+function hasWebGL(): boolean {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
   const [dir, setDir] = useState<FileSystemDirectoryHandle | null>(null);
   const [history, setHistory] = useState<History>(() => ({ past: [], present: freshDefaults(), future: [] }));
   const [saved, setSaved] = useState<Keymap | null>(() => freshDefaults()); // what's on the board
   const [selected, setSelected] = useState(0);
-  const [status, setStatus] = useState<Status>(null);
+  const [status, setStatus] = useState<Status | null>(null);
+  const [resetView, setResetView] = useState(0);
+  const [webgl] = useState(hasWebGL);
   const lastEdit = useRef<{ key: string; at: number } | null>(null);
 
   const keymap = history.present;
   const dirty = !saved || !same(keymap, saved);
   const canUndo = history.past.length > 0;
   const canRedo = history.future.length > 0;
+  const atDefaults = same(keymap, DEFAULT_KEYMAP);
+  const labels = useMemo(() => keymap.keys.map((a) => a.label || describe(a)), [keymap]);
+
+  const say = (kind: Status["kind"], text: string) => setStatus({ kind, text, id: Date.now() });
 
   function commit(next: Keymap, mergeKey: string | null = null) {
     const now = Date.now();
@@ -71,9 +87,9 @@ export default function App() {
   }
 
   function resetAll() {
-    if (same(keymap, DEFAULT_KEYMAP)) return;
+    if (atDefaults) return;
     commit(freshDefaults());
-    setStatus({ kind: "info", text: "All keys reset to CubeBoard defaults. Press Undo to get your keys back." });
+    say("info", "All keys reset to CubeBoard defaults. Press Undo to get your keys back.");
   }
 
   function resetKey() {
@@ -100,7 +116,7 @@ export default function App() {
     try {
       const handle = await pickDrive();
       if (!(await looksLikeCircuitPython(handle))) {
-        setStatus({ kind: "error", text: `"${handle.name}" doesn't look like the CubeBoard drive. Pick the CUBEBOARD drive.` });
+        say("error", `"${handle.name}" doesn't look like the CubeBoard drive. Pick the CUBEBOARD drive.`);
         return;
       }
       const km = await readKeymap(handle);
@@ -108,12 +124,11 @@ export default function App() {
       setHistory({ past: [], present: km ?? freshDefaults(), future: [] });
       setSaved(km);
       lastEdit.current = null;
-      setStatus(km
-        ? { kind: "ok", text: `Loaded keymap.json from ${handle.name}` }
-        : { kind: "info", text: "No keymap.json on the board yet. Save to create one." });
+      if (km) say("ok", `Loaded keymap.json from ${handle.name}`);
+      else say("info", "No keymap.json on the board yet. Save to create one.");
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return; // user cancelled the picker
-      setStatus({ kind: "error", text: String(e instanceof Error ? e.message : e) });
+      say("error", String(e instanceof Error ? e.message : e));
     }
   }
 
@@ -122,9 +137,9 @@ export default function App() {
     try {
       await writeKeymap(dir, keymap);
       setSaved(keymap);
-      setStatus({ kind: "ok", text: "Saved. The board reloads in a second or two." });
+      say("ok", "Saved. The board reloads in a second or two.");
     } catch (e) {
-      setStatus({ kind: "error", text: `Couldn't save: ${e instanceof Error ? e.message : e}` });
+      say("error", `Couldn't save: ${e instanceof Error ? e.message : e}`);
     }
   }
 
@@ -135,95 +150,260 @@ export default function App() {
   }
 
   const current = keymap.keys[selected];
+  const keyIsDefault = same({ keys: [current] }, { keys: [DEFAULT_KEYMAP.keys[selected]] });
+  const prompt = status ?? {
+    kind: "info" as const, id: 0,
+    text: dir ? `Linked to ${dir.name}. Edit a key, then write it to the board.` : "Awaiting link. Press Connect and choose the CUBEBOARD drive.",
+  };
 
   return (
-    <main>
-      <header>
-        <h1>CubeBoard</h1>
-        <p className="sub">Click a key, choose what it does, then save to the board.</p>
-      </header>
-
-      {!isSupported() && (
-        <p className="status error">This page needs Chrome or Edge on a computer. Safari and Firefox can't write to the board's drive.</p>
-      )}
-
-      <div className="toolbar">
-        <button onClick={connect}>{dir ? `Connected: ${dir.name}` : "Connect CubeBoard"}</button>
-        <button className="primary" onClick={save} disabled={!dir || !dirty}>
-          {dirty ? "Save to board" : "Saved"}
-        </button>
-        <span className="toolbar-gap" />
-        <button onClick={undo} disabled={!canUndo} title="Undo (Cmd/Ctrl+Z)">↶ Undo</button>
-        <button onClick={redo} disabled={!canRedo} title="Redo (Shift+Cmd/Ctrl+Z)">↷ Redo</button>
-        <button onClick={resetAll} disabled={same(keymap, DEFAULT_KEYMAP)} title="Put every key back to how the CubeBoard ships">
-          Reset to defaults
-        </button>
+    <>
+      <div className="bg" aria-hidden="true">
+        <div className="bg-grid" />
+        <div className="bg-orb bg-orb-a" />
+        <div className="bg-orb bg-orb-b" />
+        <div className="bg-noise" />
+        <div className="bg-scan" />
       </div>
-      {status && <p className={`status ${status.kind}`}>{status.text}</p>}
 
-      <div className="layout">
-        <div className="grid" role="grid" aria-label="CubeBoard keys">
-          {keymap.keys.map((a, i) => (
-            <button
-              key={i}
-              className={`cap ${CAP_COLOURS[i]} ${i === selected ? "selected" : ""}`}
-              onClick={() => setSelected(i)}
-              aria-pressed={i === selected}
-            >
-              <span className="cap-label">{a.label || describe(a)}</span>
-              <span className="cap-num">{i}</span>
-            </button>
-          ))}
+      <Ticker keymap={keymap} labels={labels} online={!!dir} dirty={dirty} />
+
+      <main>
+        <header className="masthead">
+          <div>
+            <p className="kicker"><span className="kicker-bar" />Macropad configurator · 3×3 · RP2040 · v0.1</p>
+            <h1 className="glitch" data-text="CUBEBOARD">CUBEBOARD</h1>
+            <p className="sub">Tap a key on the board, choose what it does, then write it to the board.</p>
+          </div>
+          <div className={`link-pill ${dir ? "on" : ""}`}>
+            <span className="dot" />
+            <span>LINK</span>
+            <b>{dir ? "ONLINE" : "OFFLINE"}</b>
+            {dir && <span className="link-name">/{dir.name}</span>}
+          </div>
+        </header>
+
+        {!isSupported() && (
+          <p className="term error">! This page needs Chrome or Edge on a computer. Safari and Firefox can't write to the board's drive.</p>
+        )}
+
+        <nav className="cmdbar" aria-label="Board actions">
+          <button className="btn" onClick={connect}>
+            <span className="btn-no">01</span>{dir ? "Reconnect" : "Connect"}
+          </button>
+          <button className={`btn primary ${dirty && dir ? "armed" : ""}`} onClick={save} disabled={!dir || !dirty}>
+            <span className="btn-no">02</span>{dirty ? "Write to board" : "Synced"}
+          </button>
+          <span className="cmd-gap" />
+          <button className="btn" onClick={undo} disabled={!canUndo} title="Undo (Cmd/Ctrl+Z)">
+            ↶ Undo{canUndo && <sup>{history.past.length}</sup>}
+          </button>
+          <button className="btn" onClick={redo} disabled={!canRedo} title="Redo (Shift+Cmd/Ctrl+Z)">
+            ↷ Redo{canRedo && <sup>{history.future.length}</sup>}
+          </button>
+          <button className="btn danger" onClick={resetAll} disabled={atDefaults} title="Put every key back to how the CubeBoard ships">
+            ⟲ Reset to defaults
+          </button>
+        </nav>
+
+        <p key={prompt.id} className={`term ${prompt.kind}`} role="status">
+          <span className="term-prompt">{prompt.kind === "error" ? "!" : ">"}</span> {prompt.text}<span className="caret" />
+        </p>
+
+        <div className="deck">
+          <section className="panel viewport">
+            <PanelBar title="viewport // board.3d" meta={webgl ? "WEBGL" : "2D"} />
+            <div className="viewport-body">
+              <i className="corner tl" /><i className="corner tr" /><i className="corner bl" /><i className="corner br" />
+              {webgl ? (
+                <Fallback fallback={<FlatBoard labels={labels} selected={selected} onSelect={setSelected} />}>
+                  <Suspense fallback={<BootLog />}>
+                    <Board3D labels={labels} colours={CAP_COLOURS} selected={selected} onSelect={setSelected} resetSignal={resetView} />
+                  </Suspense>
+                </Fallback>
+              ) : (
+                <FlatBoard labels={labels} selected={selected} onSelect={setSelected} />
+              )}
+              <div className="hud hud-tl" aria-hidden="true">
+                <span>SEL</span> <b>K{nn(selected)}</b> <span className="hud-tag">{TYPE_TAG[current.type]}</span>
+                <div className="hud-big">{labels[selected]}</div>
+              </div>
+              {webgl && <p className="hud-hint" aria-hidden="true">Drag to orbit · Pinch to zoom · Tap a key</p>}
+              {webgl && <button className="hud-btn" onClick={() => setResetView((n) => n + 1)}>⌖ Recenter</button>}
+              <MiniMap selected={selected} onSelect={setSelected} labels={labels} />
+            </div>
+          </section>
+
+          <section className="panel editor" key={selected}>
+            <PanelBar title={`key_${nn(selected)}.json`} meta={dirty ? "MODIFIED" : "SYNCED"} hot={dirty} />
+            <div className="editor-body">
+              <div className="editor-head">
+                <h2><span className="h2-dim">KEY</span> {nn(selected)}</h2>
+                <button className="chip" onClick={resetKey} disabled={keyIsDefault} title={`Default: ${DEFAULT_KEYMAP.keys[selected].label}`}>
+                  ⟲ Reset key
+                </button>
+              </div>
+
+              <label className="field">
+                <span className="field-title"><b>01</b> Label</span>
+                <input
+                  value={current.label ?? ""}
+                  placeholder={describe(current)}
+                  onChange={(e) => updateKey({ ...current, label: e.target.value })}
+                />
+              </label>
+
+              <label className="field">
+                <span className="field-title"><b>02</b> Action</span>
+                <select
+                  value={current.type}
+                  onChange={(e) => updateKey(blankAction(e.target.value as Action["type"], current.label))}
+                >
+                  <option value="media">Media key</option>
+                  <option value="shortcut">Keyboard shortcut</option>
+                  <option value="sequence">Sequence (presses one after another)</option>
+                  <option value="text">Type some text</option>
+                  <option value="none">Nothing</option>
+                </select>
+              </label>
+
+              {current.type !== "none" && (
+                <div className="field">
+                  <span className="field-title"><b>03</b> Parameters</span>
+                  <ActionEditor action={current} onChange={updateKey} />
+                </div>
+              )}
+
+              <div className="field">
+                <span className="field-title"><b>{current.type !== "none" ? "04" : "03"}</b> Presets</span>
+                <div className="presets">
+                  {PRESETS.map((p) => (
+                    <button key={p.name} className="chip" onClick={() => updateKey({ ...p.action, label: p.name })}>
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <p className="summary"><span className="summary-arrow">→</span> {describe(current)}</p>
+
+              <details className="raw">
+                <summary>Raw JSON</summary>
+                <pre><JsonView value={current} /></pre>
+              </details>
+            </div>
+          </section>
         </div>
 
-        <section className="editor">
-          <div className="editor-head">
-            <h2>Key {selected}</h2>
-            <button
-              className="chip"
-              onClick={resetKey}
-              disabled={same({ keys: [current] }, { keys: [DEFAULT_KEYMAP.keys[selected]] })}
-              title={`Default: ${DEFAULT_KEYMAP.keys[selected].label}`}
-            >Reset key</button>
-          </div>
-          <label>
-            Label
-            <input
-              value={current.label ?? ""}
-              placeholder={describe(current)}
-              onChange={(e) => updateKey({ ...current, label: e.target.value })}
-            />
-          </label>
+        <footer className="foot">
+          <span>CUBEBOARD // OPEN HARDWARE</span>
+          <span>9 KEYS · GP0–GP8 · CIRCUITPYTHON</span>
+          <span>{history.past.length} EDITS IN HISTORY</span>
+        </footer>
+      </main>
+    </>
+  );
+}
 
-          <label>
-            Action
-            <select
-              value={current.type}
-              onChange={(e) => updateKey(blankAction(e.target.value as Action["type"], current.label))}
-            >
-              <option value="media">Media key</option>
-              <option value="shortcut">Keyboard shortcut</option>
-              <option value="sequence">Sequence (presses one after another)</option>
-              <option value="text">Type some text</option>
-              <option value="none">Nothing</option>
-            </select>
-          </label>
+function PanelBar({ title, meta, hot = false }: { title: string; meta?: string; hot?: boolean }) {
+  return (
+    <div className="panel-bar">
+      <span className="lights" aria-hidden="true"><i /><i /><i /></span>
+      <span className="panel-title">{title}</span>
+      {meta && <span className={`panel-meta ${hot ? "hot" : ""}`}>{meta}</span>}
+      <span className="grip" aria-hidden="true">⠿</span>
+    </div>
+  );
+}
 
-          <ActionEditor action={current} onChange={updateKey} />
-
-          <div className="presets">
-            <span>Presets:</span>
-            {PRESETS.map((p) => (
-              <button key={p.name} className="chip" onClick={() => updateKey({ ...p.action, label: p.name })}>
-                {p.name}
-              </button>
-            ))}
-          </div>
-
-          <p className="summary">{describe(current)}</p>
-        </section>
+function Ticker({ keymap, labels, online, dirty }: { keymap: Keymap; labels: string[]; online: boolean; dirty: boolean }) {
+  const items = [
+    <span key="s"><b>CUBEBOARD</b> SYS</span>,
+    <span key="l">LINK <em className={online ? "up" : "down"}>{online ? "▲ ONLINE" : "▼ OFFLINE"}</em></span>,
+    <span key="d">STATE <em className={dirty ? "down" : "up"}>{dirty ? "● MODIFIED" : "● SYNCED"}</em></span>,
+    ...keymap.keys.map((a, i) => (
+      <span key={i}>K{nn(i)} <b>{labels[i].toUpperCase()}</b> <em className="tag">{TYPE_TAG[a.type]}</em></span>
+    )),
+    <span key="m">MCU RP2040-ZERO</span>,
+    <span key="f">FW CIRCUITPYTHON</span>,
+  ];
+  return (
+    <div className="ticker" aria-hidden="true">
+      <div className="ticker-track">
+        <div className="ticker-run">{items}</div>
+        <div className="ticker-run">{items}</div>
       </div>
-    </main>
+    </div>
+  );
+}
+
+function MiniMap({ selected, onSelect, labels }: { selected: number; onSelect: (i: number) => void; labels: string[] }) {
+  return (
+    <div className="minimap" role="group" aria-label="Choose a key">
+      {CAP_COLOURS.map((c, i) => (
+        <button
+          key={i}
+          className={`mm ${c} ${i === selected ? "sel" : ""}`}
+          onClick={() => onSelect(i)}
+          aria-pressed={i === selected}
+          aria-label={`Key ${i}: ${labels[i]}`}
+        >{nn(i)}</button>
+      ))}
+    </div>
+  );
+}
+
+function FlatBoard({ labels, selected, onSelect }: { labels: string[]; selected: number; onSelect: (i: number) => void }) {
+  return (
+    <div className="flat-wrap">
+      <div className="grid" role="grid" aria-label="CubeBoard keys">
+        {labels.map((l, i) => (
+          <button
+            key={i}
+            className={`cap ${CAP_COLOURS[i]} ${i === selected ? "selected" : ""}`}
+            onClick={() => onSelect(i)}
+            aria-pressed={i === selected}
+          >
+            <span className="cap-label">{l}</span>
+            <span className="cap-num">{nn(i)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const BOOT_LINES = ["init viewport", "load three.js", "mesh case 65×65×17", "mesh caps ×9", "link renderer"];
+function BootLog() {
+  return (
+    <div className="boot" aria-label="Loading 3D view">
+      {BOOT_LINES.map((l, i) => (
+        <div key={l} style={{ animationDelay: `${i * 0.12}s` }}>[{nn(i)}] {l} <span className="boot-ok">…</span></div>
+      ))}
+    </div>
+  );
+}
+
+// If the 3D chunk or WebGL fails, show the flat board instead
+class Fallback extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(e: unknown) { console.warn("3D view failed, using flat board:", e); }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
+
+function JsonView({ value }: { value: unknown }) {
+  const json = JSON.stringify(value, null, 2);
+  const parts = json.split(/("(?:\\.|[^"\\])*"(?:\s*:)?|\b\d+\b)/g);
+  return (
+    <>
+      {parts.map((p, i) => {
+        if (!p) return null;
+        if (p.startsWith('"')) return <span key={i} className={p.trimEnd().endsWith(":") ? "j-key" : "j-str"}>{p}</span>;
+        if (/^\d+$/.test(p)) return <span key={i} className="j-num">{p}</span>;
+        return <span key={i}>{p}</span>;
+      })}
+    </>
   );
 }
 
@@ -240,12 +420,9 @@ function blankAction(type: Action["type"], label?: string): Action {
 function ActionEditor({ action, onChange }: { action: Action; onChange: (a: Action) => void }) {
   if (action.type === "media") {
     return (
-      <label>
-        Media key
-        <select value={action.code} onChange={(e) => onChange({ ...action, code: e.target.value })}>
-          {MEDIA_CODES.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}
-        </select>
-      </label>
+      <select value={action.code} onChange={(e) => onChange({ ...action, code: e.target.value })} aria-label="Media key">
+        {MEDIA_CODES.map((m) => <option key={m.code} value={m.code}>{m.label}</option>)}
+      </select>
     );
   }
   if (action.type === "shortcut") {
@@ -256,7 +433,7 @@ function ActionEditor({ action, onChange }: { action: Action; onChange: (a: Acti
       <div className="steps">
         {action.steps.map((step, i) => (
           <div key={i} className="step">
-            <span className="step-num">{i + 1}</span>
+            <span className="step-num">{nn(i + 1)}</span>
             <ComboEditor
               keys={step}
               allowModifierOnly
@@ -280,11 +457,10 @@ function ActionEditor({ action, onChange }: { action: Action; onChange: (a: Acti
   }
   if (action.type === "text") {
     return (
-      <label>
-        Text to type
-        <input value={action.text} onChange={(e) => onChange({ ...action, text: e.target.value })} />
+      <>
+        <input value={action.text} onChange={(e) => onChange({ ...action, text: e.target.value })} aria-label="Text to type" placeholder="Text to type" />
         <small>Letters, numbers and common symbols (US layout).</small>
-      </label>
+      </>
     );
   }
   return null;

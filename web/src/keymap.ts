@@ -7,6 +7,11 @@ export type Action =
   | { type: "sequence"; steps: string[][]; delay?: number; label?: string }
   | { type: "text"; text: string; label?: string };
 
+// Keycap colours on the physical board (index order, top-left to bottom-right):
+// a gray L down the left and along the bottom, orange top right, black elsewhere
+export type CapColour = "gray" | "black" | "orange";
+export const CAP_COLOURS: CapColour[] = ["gray", "black", "orange", "gray", "black", "black", "gray", "gray", "gray"];
+
 export interface Keymap {
   name?: string;
   keys: Action[];

@@ -5,4 +5,6 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   base: "./",
+  // three.js is ~150 KB gzipped in its own lazy chunk (Board3D), loaded after the page is usable
+  build: { chunkSizeWarningLimit: 700 },
 });

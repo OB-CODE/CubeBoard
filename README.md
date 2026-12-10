@@ -109,7 +109,7 @@ To host it on GitHub Pages, add the workflow at `.github/workflows/pages.yml`, t
 | File | Notes |
 | --- | --- |
 | `case_top.stl` | Case with built-in switch plate and four M3 insert posts. Print top-down. |
-| `base_plate.stl` | Board cradle, a lip over the board's far end, and a slotted post for the strap. |
+| `base_plate.stl` | 6 mm base: board cradle, a lip over the board's far end, a slotted post for the strap, and 5 mm-deep screw recesses so the screw heads sit inside. |
 | `usb_strap.stl` | Clamps and frames the USB-C port. Print as oriented, bezel face down. |
 | `keycap_dsa_mx.stl` | DSA-style keycap with a 1.4 × 4.1 mm MX socket. Print top-down, nine copies. |
 
