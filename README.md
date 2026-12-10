@@ -72,10 +72,32 @@ GP6 GP7 GP8
 ## Firmware
 
 1. Install CircuitPython for the **Waveshare RP2040-Zero**: hold BOOT while plugging in, then drag the `.uf2` onto `RPI-RP2`.
-2. Copy `adafruit_hid` from the Adafruit CircuitPython library bundle into `lib/` on the drive.
+2. Copy the `adafruit_hid` folder from the Adafruit CircuitPython library bundle (the version matching your CircuitPython) into `lib/` on the drive.
 3. Copy everything in `firmware/` onto the drive: `code.py`, `keymap.json`, and optionally `boot.py`, which renames the drive to CUBEBOARD. Unplug and replug for the rename.
 
 Key actions live in `keymap.json`. Saving it makes the board reload within a second or two.
+
+### Libraries on the board
+
+`adafruit_hid` is the only library you need to copy. The firmware uses these files from it:
+
+| File | What it does |
+| --- | --- |
+| `keyboard` | Makes the board act as a USB keyboard and sends key presses and shortcuts. |
+| `keycode` | Names for every key (`COMMAND`, `C`, `F5` and so on), as used in `keymap.json`. |
+| `keyboard_layout_us` | Turns text into key presses for `"text"` actions (US layout). |
+| `consumer_control` | Sends media keys, such as volume and play/pause. |
+| `consumer_control_code` | Names for the media keys (`VOLUME_INCREMENT`, `MUTE` and so on). |
+
+These come built into CircuitPython, so there's nothing to install:
+
+| Module | What it does |
+| --- | --- |
+| `board` | Names for the RP2040-Zero's pins (`GP0` to `GP8`). |
+| `keypad` | Watches the nine switches, with debouncing and the internal pull-ups. |
+| `usb_hid` | The USB keyboard and media devices that `adafruit_hid` sends through. |
+| `json` | Reads `keymap.json`. |
+| `storage` | Used by `boot.py` to rename the drive. |
 
 ### keymap.json
 
@@ -99,11 +121,23 @@ npm install
 npm run dev
 ```
 
-Open the local address it prints in **Chrome or Edge**, click **Connect CubeBoard** and pick the CUBEBOARD drive. Edit the keys, then click **Save to board**.
+Open the local address it prints in **Chrome or Edge**, click **Connect** and pick the CUBEBOARD drive. Tap a key on the 3D board, choose what it does, then click **Write to board**. Undo, redo and reset to defaults are in the toolbar.
 
 It uses the browser's File System Access API to read and write `keymap.json` directly on the drive. Nothing is uploaded anywhere. Safari, Firefox and phone browsers can't write to folders, so they can't save.
 
-To host it on GitHub Pages, add the workflow at `.github/workflows/pages.yml`, then go to Settings → Pages and set Source to **GitHub Actions**.
+### Packages
+
+| Package | What it does |
+| --- | --- |
+| `react`, `react-dom` | The page itself. |
+| `three` | The 3D board. It loads after the rest of the page, and a flat board is shown if the device can't do 3D. |
+| `vite` | Dev server and build. |
+| `typescript` | Type checking. |
+| Geist and Geist Mono | Fonts, loaded from Google Fonts. |
+
+### Hosting
+
+It's live at **https://ob-code.github.io/CubeBoard/**. The workflow in `.github/workflows/pages.yml` rebuilds and publishes it whenever something in `web/` changes on `main`. For a fork, go to Settings → Pages and set Source to **GitHub Actions**.
 
 ## Hardware
 
