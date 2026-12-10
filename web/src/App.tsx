@@ -375,6 +375,10 @@ export default function App() {
 
         <footer className="foot">
           <span>CUBEBOARD // OPEN HARDWARE</span>
+          <span className="foot-links">
+            <a href="https://github.com/OB-CODE/CubeBoard/tree/main/hardware" target="_blank" rel="noreferrer">STL FILES ↗</a>
+            <a href="https://github.com/OB-CODE/CubeBoard" target="_blank" rel="noreferrer">SOURCE ↗</a>
+          </span>
           <span>9 KEYS · GP0–GP8 · CIRCUITPYTHON</span>
           <span>{history.past.length} EDITS IN HISTORY</span>
         </footer>

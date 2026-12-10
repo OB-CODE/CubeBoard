@@ -279,6 +279,9 @@ option { background: #18181b; }
 .j-num { color: var(--green); }
 
 .foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--line); font: 500 10px/1 var(--mono); letter-spacing: 0.2em; color: var(--ink-4); }
+.foot-links { display: flex; gap: 16px; }
+.foot a { color: var(--ink-3); text-decoration: none; }
+.foot a:hover { color: var(--orange); }
 
 :focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 
