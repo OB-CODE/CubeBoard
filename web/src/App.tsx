@@ -10,6 +10,7 @@ import { FIRMWARE_FILES, FirmwareState, compareFirmware } from "./firmware";
 import { prepareSerial, sendParty } from "./serial";
 
 const Board3D = lazy(() => import("./Board3D"));
+const PartsDialog = lazy(() => import("./PartsDialog"));
 
 type Status = { kind: "info" | "ok" | "error"; text: string; id: number };
 
@@ -65,6 +66,7 @@ export default function App() {
   const [webgl] = useState(hasWebGL);
   const [firmware, setFirmware] = useState<FirmwareState | null>(null);
   const [partying, setPartying] = useState(false);
+  const [partsOpen, setPartsOpen] = useState(false);
   const [count, setCount] = useState<Count | null>(null);
   const partyTimers = useRef<number[]>([]);
   const partyBusy = useRef(false); // guards double clicks while the serial picker is open
@@ -376,12 +378,18 @@ export default function App() {
         <footer className="foot">
           <span>CUBEBOARD // OPEN HARDWARE</span>
           <span className="foot-links">
-            <a href="https://github.com/OB-CODE/CubeBoard/tree/main/hardware" target="_blank" rel="noreferrer">STL FILES ↗</a>
+            <button className="foot-link" onClick={() => setPartsOpen(true)}>STL FILES ◰</button>
             <a href="https://github.com/OB-CODE/CubeBoard" target="_blank" rel="noreferrer">SOURCE ↗</a>
           </span>
           <span>9 KEYS · GP0–GP8 · CIRCUITPYTHON</span>
           <span>{history.past.length} EDITS IN HISTORY</span>
         </footer>
+
+        {partsOpen && (
+          <Suspense fallback={null}>
+            <PartsDialog webgl={webgl} onClose={() => setPartsOpen(false)} />
+          </Suspense>
+        )}
       </main>
     </>
   );

@@ -5,7 +5,7 @@ name: Deploy configurator to Pages
 on:
   push:
     branches: [main]
-    paths: ["web/**", "firmware/**", ".github/workflows/pages.yml"]  # the site bundles firmware/*.py
+    paths: ["web/**", "firmware/**", "hardware/**", ".github/workflows/pages.yml"]  # the site bundles firmware/*.py and hardware/*.stl
   workflow_dispatch:
 
 permissions:
