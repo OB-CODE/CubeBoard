@@ -7,6 +7,7 @@ interface SerialPortLike {
   getInfo(): { usbVendorId?: number; usbProductId?: number };
   open(opts: { baudRate: number }): Promise<void>;
   readonly writable: WritableStream<Uint8Array> | null;
+  readonly readable: ReadableStream<Uint8Array> | null;
 }
 interface SerialLike {
   getPorts(): Promise<SerialPortLike[]>;
@@ -28,9 +29,42 @@ async function openPort(ask: boolean): Promise<SerialPortLike | null> {
   let p = (await s.getPorts()).find((x) => x.getInfo().usbVendorId === RP2040_VENDOR) ?? null;
   if (!p && ask) p = await s.requestPort({ filters: [{ usbVendorId: RP2040_VENDOR }] });
   if (!p) return null;
-  if (!p.writable) await p.open({ baudRate: 115200 });
+  if (!p.writable) {
+    await p.open({ baudRate: 115200 });
+    drain(p);
+  }
   port = p;
   return p;
+}
+
+// The board prints a line on every key press. If nothing reads the port, those
+// lines pile up until the board stalls waiting to send, so read and discard them.
+async function drain(p: SerialPortLike) {
+  const reader = p.readable?.getReader();
+  if (!reader) return;
+  try {
+    while (!(await reader.read()).done) { /* discard */ }
+  } catch {
+    // unplugged or closed: the next Party mode reopens the port
+    if (port === p) port = null;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/**
+ * Gets the board's serial port ready, asking the user to pick it if Chrome hasn't
+ * been given it before. Called right after Connect so Party mode is instant later.
+ * Chrome only shows the picker straight after a click; if that has lapsed (the
+ * drive picker took a while), this fails quietly and Party mode asks instead.
+ */
+export async function prepareSerial(): Promise<boolean> {
+  try {
+    return !!(await openPort(true))?.writable;
+  } catch (e) {
+    console.info("serial not set up yet, Party mode will ask:", e);
+    return false;
+  }
 }
 
 /** Sends PARTY to the board. Returns false if serial isn't available, so the caller can fall back. */

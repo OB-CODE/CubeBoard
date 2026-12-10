@@ -7,7 +7,7 @@ import {
   hasHidLibrary, isSupported, looksLikeCircuitPython, pickDrive, readKeymap, readText, triggerShow, writeKeymap, writeText,
 } from "./fs";
 import { FIRMWARE_FILES, FirmwareState, compareFirmware } from "./firmware";
-import { sendParty } from "./serial";
+import { prepareSerial, sendParty } from "./serial";
 
 const Board3D = lazy(() => import("./Board3D"));
 
@@ -67,6 +67,7 @@ export default function App() {
   const [partying, setPartying] = useState(false);
   const [count, setCount] = useState<Count | null>(null);
   const partyTimers = useRef<number[]>([]);
+  const partyBusy = useRef(false); // guards double clicks while the serial picker is open
   useEffect(() => () => partyTimers.current.forEach(clearTimeout), []);
   const lastEdit = useRef<{ key: string; at: number } | null>(null);
 
@@ -153,6 +154,8 @@ export default function App() {
       else if (!hid) say("error", "The board is missing lib/adafruit_hid. Copy it from Adafruit's CircuitPython library bundle (see the README).");
       else if (km) say("ok", `Loaded keymap.json from ${handle.name}`);
       else say("info", "No keymap.json on the board yet. Save to create one.");
+      // ask for the serial port now, while we're still inside the Connect click, so Party mode is instant
+      await prepareSerial();
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return; // user cancelled the picker
       say("error", String(e instanceof Error ? e.message : e));
@@ -185,21 +188,22 @@ export default function App() {
   }
 
   async function party() {
-    if (!dir || partying) return;
+    if (!dir || partyBusy.current) return;
+    partyBusy.current = true;
     try {
-      setPartying(true);
       // serial is instant; if it's unavailable (picker cancelled, port busy) save show.txt instead
       const viaSerial = await sendParty();
       if (!viaSerial) await triggerShow(dir);
       const t = viaSerial ? PARTY_SERIAL : PARTY_FILE;
+      setPartying(true); // only once the board has actually been told
       say("ok", "Party mode. Look at the board.");
       partyTimers.current.forEach(clearTimeout);
       partyTimers.current = [
         ...t.steps.map(([ms, c]) => window.setTimeout(() => setCount(c), ms)),
-        window.setTimeout(() => setPartying(false), t.total),
+        window.setTimeout(() => { setPartying(false); partyBusy.current = false; }, t.total),
       ];
     } catch (e) {
-      setPartying(false);
+      partyBusy.current = false;
       say("error", `Couldn't reach the board: ${e instanceof Error ? e.message : e}`);
     }
   }
