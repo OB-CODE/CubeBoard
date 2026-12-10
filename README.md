@@ -113,6 +113,10 @@ Nine entries, top-left to bottom-right. Each is one of:
 
 Names are `adafruit_hid` `Keycode` / `ConsumerControlCode` names. Any entry can have a `"label"` for the configurator.
 
+### Light show
+
+While a board is connected, a **🎉 Party mode** button sits in the top right of the configurator. Pressing it writes a new token to `show.txt` on the drive. The board reloads, sees a token it hasn't played and runs a light show on the RP2040-Zero's built-in LED (GP16), using CircuitPython's built-in `neopixel_write`. It stores the last token it played in `microcontroller.nvm`, so the show doesn't repeat on later reloads.
+
 ## Configurator
 
 ```bash
@@ -135,9 +139,13 @@ It uses the browser's File System Access API to read and write `keymap.json` dir
 | `typescript` | Type checking. |
 | Geist and Geist Mono | Fonts, loaded from Google Fonts. |
 
+### Firmware backup
+
+The site carries its own copy of `firmware/code.py` and `boot.py`, bundled in at build time. When you connect, it compares the board's `code.py` with that copy and warns if it's missing or different. **Install firmware** writes both files back to the board. It can't install `lib/adafruit_hid` (that comes from Adafruit's bundle), but it warns if it's missing.
+
 ### Hosting
 
-It's live at **https://ob-code.github.io/CubeBoard/**. The workflow in `.github/workflows/pages.yml` rebuilds and publishes it whenever something in `web/` changes on `main`. For a fork, go to Settings → Pages and set Source to **GitHub Actions**.
+It's live at **https://ob-code.github.io/CubeBoard/**. The workflow in `.github/workflows/pages.yml` rebuilds and publishes it whenever something in `web/` or `firmware/` changes on `main`. For a fork, go to Settings → Pages and set Source to **GitHub Actions**.
 
 ## Hardware
 

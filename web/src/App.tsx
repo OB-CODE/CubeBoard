@@ -3,7 +3,10 @@ import {
   Action, CAP_COLOURS, DEFAULT_KEYMAP, KEY_LABELS, Keymap, MAIN_KEYS, MEDIA_CODES,
   MODIFIERS, MODIFIER_LABELS, PRESETS, describe,
 } from "./keymap";
-import { isSupported, looksLikeCircuitPython, pickDrive, readKeymap, writeKeymap } from "./fs";
+import {
+  hasHidLibrary, isSupported, looksLikeCircuitPython, pickDrive, readKeymap, readText, triggerShow, writeKeymap, writeText,
+} from "./fs";
+import { FIRMWARE_FILES, FirmwareState, compareFirmware } from "./firmware";
 
 const Board3D = lazy(() => import("./Board3D"));
 
@@ -13,6 +16,7 @@ type Status = { kind: "info" | "ok" | "error"; text: string; id: number };
 type History = { past: Keymap[]; present: Keymap; future: Keymap[] };
 const HISTORY_LIMIT = 100;
 const COALESCE_MS = 1000; // typing in one field within this window is one undo step
+const PARTY_SECONDS = 9; // roughly how long the board's light show runs
 
 const freshDefaults = (): Keymap => structuredClone(DEFAULT_KEYMAP);
 const same = (a: Keymap, b: Keymap) => JSON.stringify(a) === JSON.stringify(b);
@@ -46,6 +50,8 @@ export default function App() {
   const [status, setStatus] = useState<Status | null>(null);
   const [resetView, setResetView] = useState(0);
   const [webgl] = useState(hasWebGL);
+  const [firmware, setFirmware] = useState<FirmwareState | null>(null);
+  const [partying, setPartying] = useState(false);
   const lastEdit = useRef<{ key: string; at: number } | null>(null);
 
   const keymap = history.present;
@@ -119,12 +125,17 @@ export default function App() {
         say("error", `"${handle.name}" doesn't look like the CubeBoard drive. Pick the CUBEBOARD drive.`);
         return;
       }
-      const km = await readKeymap(handle);
+      const [km, code, hid] = await Promise.all([readKeymap(handle), readText(handle, "code.py"), hasHidLibrary(handle)]);
+      const fw = compareFirmware(code);
       setDir(handle);
+      setFirmware(fw);
       setHistory({ past: [], present: km ?? freshDefaults(), future: [] });
       setSaved(km);
       lastEdit.current = null;
-      if (km) say("ok", `Loaded keymap.json from ${handle.name}`);
+      if (fw === "missing") say("error", "There's no CubeBoard firmware on the board. Press Install firmware to put it back.");
+      else if (fw === "different") say("info", "The board's code.py doesn't match this version, so key changes may not work. Press Install firmware to update it.");
+      else if (!hid) say("error", "The board is missing lib/adafruit_hid. Copy it from Adafruit's CircuitPython library bundle (see the README).");
+      else if (km) say("ok", `Loaded keymap.json from ${handle.name}`);
       else say("info", "No keymap.json on the board yet. Save to create one.");
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return; // user cancelled the picker
@@ -140,6 +151,32 @@ export default function App() {
       say("ok", "Saved. The board reloads in a second or two.");
     } catch (e) {
       say("error", `Couldn't save: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+
+  async function installFirmware() {
+    if (!dir) return;
+    if (firmware === "different" && !window.confirm("Replace code.py on the board with the CubeBoard firmware? Any changes made to it on the board will be lost.")) return;
+    try {
+      for (const f of FIRMWARE_FILES) await writeText(dir, f.name, f.text);
+      setFirmware("current");
+      say("ok", dir.name.toUpperCase() === "CUBEBOARD"
+        ? "Firmware installed. The board restarts in a second or two."
+        : "Firmware installed. The board restarts in a second or two. Unplug and replug it once to rename the drive CUBEBOARD.");
+    } catch (e) {
+      say("error", `Couldn't install firmware: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+
+  async function party() {
+    if (!dir || partying) return;
+    try {
+      await triggerShow(dir);
+      setPartying(true);
+      say("ok", "Party mode. Look at the board.");
+      setTimeout(() => setPartying(false), PARTY_SECONDS * 1000);
+    } catch (e) {
+      say("error", `Couldn't reach the board: ${e instanceof Error ? e.message : e}`);
     }
   }
 
@@ -173,6 +210,11 @@ export default function App() {
             <h1>CUBEBOARD</h1>
             <p className="sub">Tap a key on the board, choose what it does, then write it to the board.</p>
           </div>
+          {dir && (
+            <button className="btn party" onClick={party} disabled={partying} title="Make the board's light put on a show">
+              <span aria-hidden="true">🎉</span> {partying ? "Partying…" : "Party mode"}
+            </button>
+          )}
         </header>
 
         {!isSupported() && (
@@ -186,6 +228,15 @@ export default function App() {
           <button className={`btn primary ${dirty && dir ? "armed" : ""}`} onClick={save} disabled={!dir || !dirty}>
             <span className="btn-no">02</span>{dirty ? "Write to board" : "Synced"}
           </button>
+          {dir && (
+            <button
+              className={`btn ${firmware !== "current" ? "warn" : ""}`}
+              onClick={installFirmware}
+              title="Copy the CubeBoard firmware (code.py and boot.py) onto the board"
+            >
+              <span className="btn-no">03</span>{firmware === "current" ? "Reinstall firmware" : "Install firmware"}
+            </button>
+          )}
           <span className="cmd-gap" />
           <button className="btn" onClick={undo} disabled={!canUndo} title="Undo (Cmd/Ctrl+Z)">
             ↶ Undo{canUndo && <sup>{history.past.length}</sup>}

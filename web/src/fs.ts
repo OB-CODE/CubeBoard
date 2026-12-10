@@ -38,3 +38,39 @@ export async function looksLikeCircuitPython(dir: FileSystemDirectoryHandle): Pr
   }
   return false;
 }
+
+// Writes a fresh token to show.txt. The board reloads on the write, sees a token
+// it hasn't played and runs its LED light show (see firmware/code.py).
+export async function triggerShow(dir: FileSystemDirectoryHandle): Promise<void> {
+  const fh = await dir.getFileHandle("show.txt", { create: true });
+  const w = await fh.createWritable();
+  await w.write(`${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}\n`);
+  await w.close();
+}
+
+export async function readText(dir: FileSystemDirectoryHandle, name: string): Promise<string | null> {
+  try {
+    return await (await (await dir.getFileHandle(name)).getFile()).text();
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "NotFoundError") return null;
+    throw e;
+  }
+}
+
+export async function writeText(dir: FileSystemDirectoryHandle, name: string, text: string): Promise<void> {
+  const fh = await dir.getFileHandle(name, { create: true });
+  const w = await fh.createWritable();
+  await w.write(text);
+  await w.close();
+}
+
+// adafruit_hid has to be copied from Adafruit's library bundle: we can only check for it
+export async function hasHidLibrary(dir: FileSystemDirectoryHandle): Promise<boolean> {
+  try {
+    const lib = await dir.getDirectoryHandle("lib");
+    await lib.getDirectoryHandle("adafruit_hid");
+    return true;
+  } catch {
+    return false;
+  }
+}

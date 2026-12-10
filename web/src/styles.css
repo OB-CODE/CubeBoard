@@ -282,6 +282,13 @@ option { background: #18181b; }
 
 :focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 
+/* ---------- party + firmware ---------- */
+.btn.party { align-self: flex-start; }
+.btn.party:not(:disabled):hover { color: #fff; border-color: var(--orange); }
+.btn.party:disabled { opacity: 1; color: var(--orange); border-color: var(--orange); animation: party 0.8s linear infinite; }
+@keyframes party { to { filter: hue-rotate(360deg); } }
+.btn.warn { color: var(--orange); border-color: rgba(255,122,38,0.6); background: var(--orange-soft); }
+
 /* ---------- phones ---------- */
 @media (max-width: 900px) {
   .deck { grid-template-columns: 1fr; }

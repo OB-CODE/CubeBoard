@@ -15,7 +15,10 @@
 import json
 import time
 import board
+import digitalio
 import keypad
+import microcontroller
+import neopixel_write
 import usb_hid
 from adafruit_hid.keyboard import Keyboard
 from adafruit_hid.keycode import Keycode
@@ -93,6 +96,73 @@ def run(action):
     elif kind == "text":
         layout.write(action.get("text", ""))
     # "none" or anything else: do nothing
+
+
+# ---------- light show ----------
+# The web app's "Don't push" button writes a new token to show.txt. Writing it
+# reloads this file; if the token is one we haven't played, put on a show.
+# The last token played is kept in nvm (survives reloads and unplugging),
+# because this code can't delete show.txt (the drive is read-only to it).
+SHOW_FILE = "/show.txt"
+TOKEN_LEN = 32
+BRIGHTNESS = 0.45
+
+
+def pending_show():
+    try:
+        with open(SHOW_FILE) as f:
+            token = f.read().strip().encode()[:TOKEN_LEN]
+    except OSError:
+        return False
+    if not token:
+        return False
+    token = token + b" " * (TOKEN_LEN - len(token))
+    if bytes(microcontroller.nvm[0:TOKEN_LEN]) == token:
+        return False
+    microcontroller.nvm[0:TOKEN_LEN] = token  # mark as played first, so a crash can't loop it
+    return True
+
+
+def hsv(h, s=1.0, v=1.0):
+    i = int(h * 6) % 6
+    f = h * 6 - int(h * 6)
+    p, q, t = v * (1 - s), v * (1 - f * s), v * (1 - (1 - f) * s)
+    return [(v, t, p), (q, v, p), (p, v, t), (p, q, v), (t, p, v), (v, p, q)][i]
+
+
+def light_show():
+    led = digitalio.DigitalInOut(board.NEOPIXEL)
+    led.direction = digitalio.Direction.OUTPUT
+
+    def put(r, g, b):
+        k = 255 * BRIGHTNESS
+        neopixel_write.neopixel_write(led, bytearray((int(g * k), int(r * k), int(b * k))))
+
+    try:
+        for _ in range(6):  # alarm strobe
+            put(1, 1, 1); time.sleep(0.05)
+            put(0, 0, 0); time.sleep(0.08)
+        for _ in range(4):  # red alert
+            put(1, 0, 0); time.sleep(0.18)
+            put(0, 0, 0); time.sleep(0.12)
+        start = time.monotonic()
+        while time.monotonic() - start < 3.0:  # rainbow, speeding up
+            t = time.monotonic() - start
+            put(*hsv((t * (0.4 + t * 0.5)) % 1.0)); time.sleep(0.01)
+        for i in range(12):  # orange / blue ping-pong
+            put(*((1, 0.35, 0) if i % 2 else (0.2, 0.3, 1))); time.sleep(0.1)
+        for _ in range(2):  # orange breathe out
+            for j in list(range(0, 50)) + list(range(50, -1, -1)):
+                v = (j / 50) ** 2
+                put(v, 0.35 * v, 0); time.sleep(0.012)
+    finally:
+        put(0, 0, 0)
+        led.deinit()
+
+
+if pending_show():
+    print("someone pushed it")
+    light_show()
 
 
 KEYS = load_keymap()
