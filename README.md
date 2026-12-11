@@ -9,18 +9,18 @@ A tiny 3×3 macropad: a 3D-printed case, nine MX-style switches, a Waveshare RP2
 ```
 firmware/   CircuitPython files that go on the board's drive
 web/        React configurator (edits keymap.json on the board)
-hardware/   STL files for the case, base plate, USB strap and keycaps
+hardware/   STL files for the case, base plate, USB keeper and keycaps (older designs in hardware/older/)
 docs/       Images used in this README
 ```
 
 ## How it's put together
 
-<p align="center"><img src="docs/images/exploded.png" alt="Exploded view: top case, USB strap, RP2040-Zero and base plate" width="460"></p>
+<p align="center"><img src="docs/images/exploded.png" alt="Exploded view: top case, USB keeper, RP2040-Zero and base plate" width="460"></p>
 
 From top to bottom:
 
 - **Top case:** the switch plate is built in (1.5 mm thick, 14 mm holes), so the switches snap straight in. It has a USB-C slot in the back wall.
-- **USB strap (orange):** snaps in over the board's USB-C port so it lines up with the slot every time you plug in.
+- **USB keeper (orange):** a flat part that presses into the top case and comes down over the board's USB-C port, so the port lines up with the slot every time.
 - **RP2040-Zero:** sits in a cradle on the base plate.
 - **Base plate:** screws up into the case with four M3 screws and heat-set inserts.
 
@@ -32,18 +32,20 @@ The four corner posts hold M3 heat-set inserts. They stop 8 mm up, below the swi
 
 ### Holding the board in place
 
-<p align="center"><img src="docs/images/board-cradle.png" alt="Close-up of the board cradle with the USB strap fitted" width="460"></p>
+<p align="center"><img src="docs/images/board-cradle.png" alt="The base plate with the RP2040-Zero sitting in its cradle" width="460"></p>
 
-The board drops into a cradle on the base plate. A lip at the far end stops that end lifting when a cable is pushed in. The USB end is held by the strap.
+The board drops into a cradle on the base plate. A lip at the far end stops that end lifting when a cable is pushed in. Nothing on the base is near the USB end, which leaves the corner pads (5V, GND, 3V3 and 0) clear for wiring.
 
-<p align="center"><img src="docs/images/usb-strap.png" alt="The USB strap from outside the case, fitted inside, and on its own" width="420"></p>
+<p align="center"><img src="docs/images/usb-keeper.png" alt="The USB keeper pressed into the upside-down case, and on its own" width="420"></p>
 
-The strap uses no fasteners at all:
+The USB end is held by the **keeper**, which is located entirely by the top case and needs no fasteners:
 
-- One end is a tongue that slides into a slot in a post on the base.
-- The other end is a flexible arm that drops into a pocket in the base. A wedge-shaped nub clicks under a ledge in the pocket wall.
-- To remove it, push the arm towards the board with a small screwdriver and lift.
-- A bezel on its back edge frames the USB-C port in the wall slot, so from outside you mostly just see the port.
+- A full-width wing fits into the strip under the switch plate, between the top row of switches and the back wall. A small rib on each end grips the side walls, so the keeper stays in the case when it's upside down.
+- An upside-down U hangs from the wing and fits over the USB-C port (0.3 mm each side), with lead-in chamfers to guide it on.
+- The middle of the wing is relieved 0.4 mm below the plate and acts as a spring, giving a light press on the port.
+- Its back face frames the port in the wall slot, so from outside you mostly just see the port.
+
+**Assembly:** press the keeper into the upside-down case, put the board in the base plate's cradle, then lower the case straight down and screw the base on.
 
 ### Keycaps
 
@@ -158,8 +160,8 @@ It's live at **https://ob-code.github.io/CubeBoard/**. The workflow in `.github/
 | File | Notes |
 | --- | --- |
 | `case_top.stl` | Case with built-in switch plate and four M3 insert posts. Print top-down. |
-| `base_plate.stl` | 6 mm base: board cradle, a lip over the board's far end, a slotted post and snap pocket for the strap, and 5 mm-deep screw recesses so the screw heads sit inside. |
-| `usb_strap.stl` | Snap-in strap that clamps and frames the USB-C port. Print as oriented, bezel face down, with a brim. |
+| `base_plate.stl` | 6 mm base: board cradle with a lip over the board's far end, and 5 mm-deep screw recesses so the screw heads sit inside. |
+| `usb_keeper.stl` | Holds and frames the USB-C port; presses into the top case. Print flat, as oriented. |
 | `keycap_dsa_mx.stl` | DSA-style keycap with a 1.4 × 4.1 mm MX socket. Print top-down, nine copies. |
 
 **Parts:**
@@ -169,3 +171,39 @@ It's live at **https://ob-code.github.io/CubeBoard/**. The workflow in `.github/
 - 4 M3 × 6 screws
 - 28 AWG silicone wire, in red and black
 - Optional: small rubber feet
+
+## Older designs
+
+The USB end of the board took four tries. The older parts are in `hardware/older/`, kept for reference. None of them are needed for the current build.
+
+### 1. Screw-down strap with bezel
+
+<p align="center"><img src="docs/images/older-screw-strap.png" alt="The screw-down USB strap from outside the case, fitted inside, and on its own" width="420"></p>
+
+Files: `usb_strap_screw.stl`, `base_plate_screw_strap.stl`
+
+- One end was a tongue in a slotted post on the base. The other end was a block with a heat-set insert, screwed from underneath with one M3 × 6 screw.
+- A bezel was added later to frame the port in the wall slot.
+- It used an extra insert and screw, so it was replaced with a snap fit.
+
+### 2. Snap-in strap
+
+<p align="center"><img src="docs/images/older-snap-strap.png" alt="The snap-in strap fitted, cut through the latch, and on its own" width="420"></p>
+
+Files: `usb_strap_snap.stl`, `base_plate_snap_strap.stl`
+
+- The screw end was replaced with a flexible arm and a wedge-shaped nub that clicked under a ledge in a pocket in the base.
+- **Why it failed:** the bar ran across the full width of the board, over the GND and 0 pads at the USB end, so it couldn't fit over the soldered wires. The tongue also snapped.
+
+### 3. Keeper without the wing
+
+<p align="center"><img src="docs/images/older-keeper-no-wing.png" alt="The first USB keeper: a small flat part sitting on the port and reaching up to the switch plate" width="420"></p>
+
+File: `usb_keeper_no_wing.stl`
+
+- The first keeper was just the U over the port, with a spring bump on top that pressed against the switch plate.
+- It held the port well once the case was closed, but it slid around while the case was being lowered on.
+- Adding the full-width wing let the case locate it, which became the current design.
+
+The base plate also lost the strap's post and pocket once the keeper took over, and the corner screw recesses were deepened (base 3 → 6 mm) so the screw heads sit inside.
+
